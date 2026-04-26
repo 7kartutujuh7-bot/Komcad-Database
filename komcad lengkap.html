@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SATDIK DODIKJUR RINDAM V/BRW :: TERMINAL ACCESS</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+
+  :root {
+    --green: #00ff41;
+    --green-dim: #00cc33;
+    --green-dark: #003300;
+    --green-glow: rgba(0,255,65,0.15);
+    --green-glow2: rgba(0,255,65,0.05);
+    --bg: #0a0a0a;
+    --bg2: #0d0d0d;
+    --amber: #ffb000;
+    --red: #ff2020;
+    --cyan: #00ffff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* CRT scanlines */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    pointer-events: none;
+    z-index: 9998;
+  }
+
+  /* Vignette */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.85) 100%);
+    pointer-events: none;
+    z-index: 9997;
+  }
+
+  /* Screen flicker */
+  @keyframes flicker {
+    0%,100% { opacity:1; }
+    92% { opacity:1; }
+    93% { opacity:0.85; }
+    94% { opacity:1; }
+    96% { opacity:0.9; }
+    97% { opacity:1; }
+  }
+  .screen-wrap {
+    animation: flicker 8s infinite;
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* Header */
+  .header {
+    border-bottom: 1px solid var(--green-dim);
+    padding: 12px 20px;
+    background: var(--green-glow2);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(2px);
+  }
+  .header-inner {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .header-title {
+    font-family: 'VT323', monospace;
+    font-size: clamp(18px, 3vw, 28px);
+    color: var(--green);
+    text-shadow: 0 0 10px var(--green), 0 0 20px var(--green-dim);
+    letter-spacing: 2px;
+  }
+  .header-status {
+    display: flex;
+    gap: 16px;
+    font-size: 11px;
+    color: var(--green-dim);
+    flex-wrap: wrap;
+  }
+  .status-dot {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    animation: blink 1.2s step-end infinite;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* Boot sequence */
+  #boot-screen {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 40px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(11px, 1.5vw, 14px);
+  }
+  .boot-line {
+    color: var(--green);
+    line-height: 1.6;
+    opacity: 0;
+    white-space: pre;
+  }
+  .boot-line.amber { color: var(--amber); }
+  .boot-line.cyan { color: var(--cyan); }
+
+  /* Main content */
+  #main-content {
+    display: none;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* Terminal prompt area */
+  .terminal-header {
+    margin-bottom: 20px;
+    border: 1px solid var(--green-dim);
+    padding: 16px;
+    background: var(--green-glow2);
+    position: relative;
+    overflow: hidden;
+  }
+  .terminal-header::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(0,255,65,0.04), transparent);
+    animation: scan 4s linear infinite;
+  }
+  @keyframes scan { to { left: 150%; } }
+
+  .prompt-line {
+    font-size: clamp(11px, 1.5vw, 13px);
+    color: var(--green-dim);
+    margin-bottom: 4px;
+  }
+  .prompt-line .cmd { color: var(--green); }
+  .prompt-line .path { color: var(--cyan); }
+  .prompt-line .usr { color: var(--amber); }
+
+  .big-title {
+    font-family: 'VT323', monospace;
+    font-size: clamp(24px, 5vw, 52px);
+    color: var(--green);
+    text-shadow: 0 0 20px var(--green), 0 0 40px var(--green-dim);
+    letter-spacing: 3px;
+    line-height: 1;
+    margin: 8px 0;
+  }
+  .sub-info {
+    display: flex; flex-wrap: wrap; gap: 20px;
+    font-size: 11px; color: var(--green-dim);
+    margin-top: 10px;
+  }
+  .sub-info span { color: var(--green); }
+
+  /* Stats bar */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-box {
+    border: 1px solid var(--green-dim);
+    padding: 12px 14px;
+    background: var(--green-glow2);
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-box::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0;
+    height: 2px;
+    background: var(--green);
+    width: var(--pct, 0%);
+    box-shadow: 0 0 8px var(--green);
+    transition: width 1.5s ease;
+  }
+  .stat-label { font-size: 10px; color: var(--green-dim); text-transform: uppercase; letter-spacing: 1px; }
+  .stat-value { font-family: 'VT323', monospace; font-size: 32px; color: var(--green); text-shadow: 0 0 10px var(--green); line-height: 1.1; }
+  .stat-sub { font-size: 10px; color: var(--green-dim); }
+
+  /* Search / filter */
+  .controls {
+    display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap;
+  }
+  .terminal-input {
+    background: transparent;
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 8px 12px;
+    outline: none;
+    flex: 1;
+    min-width: 200px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .terminal-input::placeholder { color: #1a4a1a; }
+  .terminal-input:focus {
+    border-color: var(--green);
+    box-shadow: 0 0 10px var(--green-glow);
+  }
+  .terminal-btn {
+    background: transparent;
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    padding: 8px 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .terminal-btn:hover, .terminal-btn.active {
+    background: var(--green-glow);
+    border-color: var(--green);
+    box-shadow: 0 0 10px var(--green-glow);
+  }
+
+  /* Table wrapper */
+  .table-wrap {
+    border: 1px solid var(--green-dim);
+    overflow: auto;
+    position: relative;
+    max-height: 70vh;
+    background: #050505;
+  }
+  .table-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+  .table-wrap::-webkit-scrollbar-track { background: #0a0a0a; }
+  .table-wrap::-webkit-scrollbar-thumb { background: var(--green-dim); border-radius: 0; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: clamp(10px, 1.3vw, 13px);
+  }
+  thead {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  thead th {
+    background: #001200;
+    color: var(--green);
+    text-align: left;
+    padding: 10px 12px;
+    font-family: 'VT323', monospace;
+    font-size: clamp(12px, 1.6vw, 16px);
+    letter-spacing: 1px;
+    border-bottom: 1px solid var(--green);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+  thead th:hover { color: var(--cyan); text-shadow: 0 0 8px var(--cyan); }
+  thead th .sort-icon { margin-left: 4px; font-size: 10px; }
+
+  tbody tr {
+    border-bottom: 1px solid #0d2b0d;
+    transition: background 0.15s;
+  }
+  tbody tr:hover {
+    background: var(--green-glow2);
+    box-shadow: inset 0 0 30px var(--green-glow2);
+  }
+  tbody tr.highlight {
+    background: rgba(0,255,65,0.08) !important;
+    border-left: 3px solid var(--green);
+  }
+  td {
+    padding: 8px 12px;
+    color: var(--green-dim);
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  td.no-col {
+    color: var(--amber);
+    font-family: 'VT323', monospace;
+    font-size: 15px;
+  }
+  td.name-col {
+    color: var(--green);
+    font-weight: normal;
+    max-width: 280px;
+    white-space: normal;
+  }
+  td.name-col .degree {
+    color: var(--cyan);
+    font-size: 10px;
+    display: block;
+    margin-top: 2px;
+    opacity: 0.8;
+  }
+  td.rank-col { color: var(--amber); font-size: 10px; max-width: 200px; white-space: normal; }
+  td.nrp-col { color: #008800; font-size: 11px; letter-spacing: 1px; }
+  td.edu-col { color: var(--green-dim); font-size: 11px; max-width: 200px; white-space: normal; }
+  td.date-col {
+    color: var(--cyan);
+    font-size: 11px;
+    font-family: 'VT323', monospace;
+    font-size: 14px;
+  }
+  td.dob-col { color: #666; font-size: 11px; font-family: 'VT323', monospace; font-size: 13px; }
+
+  mark {
+    background: rgba(255,176,0,0.25);
+    color: var(--amber);
+    padding: 0 2px;
+  }
+
+  /* Footer */
+  .footer {
+    border-top: 1px solid var(--green-dim);
+    padding: 10px 20px;
+    font-size: 10px;
+    color: #004400;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 20px;
+  }
+  #row-count { color: var(--green-dim); }
+
+  /* Cursor */
+  .cursor {
+    display: inline-block;
+    width: 8px; height: 14px;
+    background: var(--green);
+    vertical-align: middle;
+    animation: blink 0.8s step-end infinite;
+    box-shadow: 0 0 6px var(--green);
+    margin-left: 2px;
+  }
+
+  /* Glitch effect on title */
+  @keyframes glitch1 {
+    0%,100%{clip-path:inset(0 0 90% 0);transform:translate(-2px,0)}
+    20%{clip-path:inset(20% 0 60% 0);transform:translate(2px,0)}
+    40%{clip-path:inset(50% 0 30% 0);transform:translate(-1px,0)}
+    60%{clip-path:inset(80% 0 5% 0);transform:translate(2px,0)}
+    80%{clip-path:inset(10% 0 80% 0);transform:translate(-2px,0)}
+  }
+  @keyframes glitch2 {
+    0%,100%{clip-path:inset(80% 0 5% 0);transform:translate(2px,0);color:#f00}
+    25%{clip-path:inset(30% 0 50% 0);transform:translate(-2px,0)}
+    50%{clip-path:inset(60% 0 20% 0);transform:translate(1px,0)}
+    75%{clip-path:inset(5% 0 85% 0);transform:translate(-1px,0);color:#0ff}
+  }
+  .glitch-wrap { position: relative; display: inline-block; }
+  .glitch-wrap::before,
+  .glitch-wrap::after {
+    content: attr(data-text);
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    font-family: 'VT323', monospace;
+    font-size: inherit;
+  }
+  .glitch-wrap::before { animation: glitch1 7s infinite; opacity: 0.6; color: var(--green); }
+  .glitch-wrap::after  { animation: glitch2 7s infinite 0.3s; opacity: 0.4; }
+
+  /* Loading bar */
+  .load-bar {
+    height: 2px;
+    background: var(--green-dark);
+    margin: 10px 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .load-bar::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -30%;
+    width: 30%; height: 100%;
+    background: var(--green);
+    box-shadow: 0 0 10px var(--green);
+    animation: loading 2s linear infinite;
+  }
+  @keyframes loading { to { left: 130%; } }
+
+  /* Page info */
+  .page-controls {
+    display: flex; gap: 8px; align-items: center;
+    flex-wrap: wrap; margin-bottom: 10px;
+    font-size: 11px;
+  }
+  .page-info { color: var(--green-dim); }
+
+  @media (max-width: 768px) {
+    #boot-screen { padding: 20px; }
+    .boot-line { font-size: 11px; }
+    td, th { padding: 6px 8px !important; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .table-wrap { max-height: 60vh; }
+  }
+  @media (max-width: 480px) {
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    td.rank-col, td.nrp-col { display: none; }
+    .col-rank, .col-nrp { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- BOOT SCREEN -->
+<div id="boot-screen">
+  <div id="boot-lines"></div>
+</div>
+
+<div class="screen-wrap">
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-inner">
+      <div class="header-title">▶ TNI-AD :: KOMCAD DATABASE TERMINAL</div>
+      <div class="header-status">
+        <span><span class="status-dot"></span>SYSTEM ONLINE</span>
+        <span><span class="status-dot"></span>KODAM III/SILIWANGI</span>
+        <span id="live-time"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main-content">
+    <div class="terminal-header">
+      <div class="prompt-line">
+        <span class="usr">root@tni-komcad</span>:<span class="path">~/satdik/dodikjur/rindam-v-brw</span><span class="cmd">$ query --all --format=table</span><span class="cursor"></span>
+      </div>
+      <div class="big-title">
+        <div class="glitch-wrap" data-text="SATDIK DODIKJUR RINDAM V/BRW">SATDIK DODIKJUR RINDAM V/BRW</div>
+      </div>
+      <div class="load-bar"></div>
+      <div class="sub-info">
+        <div>BATCH: <span>XXXVIII</span></div>
+        <div>PANGKAT: <span>LETNAN DUA PERWIRA KOMCAD</span></div>
+        <div>KODAM: <span>III/SILIWANGI</span></div>
+        <div>TANGGAL BERLAKU: <span>11 JULI 2025</span></div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row" id="stats-row"></div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <input class="terminal-input" id="search-input" type="text" placeholder="> SEARCH: nama / NRP / pendidikan / kota..." autocomplete="off" spellcheck="false">
+      <button class="terminal-btn active" onclick="filterEdu('all')" id="btn-all">[ALL]</button>
+      <button class="terminal-btn" onclick="filterEdu('S3')" id="btn-s3">[S3]</button>
+      <button class="terminal-btn" onclick="filterEdu('S2')" id="btn-s2">[S2]</button>
+      <button class="terminal-btn" onclick="filterEdu('S1')" id="btn-s1">[S1]</button>
+      <button class="terminal-btn" onclick="filterEdu('D4')" id="btn-d4">[D4]</button>
+    </div>
+
+    <div class="page-controls">
+      <span class="page-info" id="row-count">LOADING...</span>
+      <button class="terminal-btn" onclick="prevPage()">◀ PREV</button>
+      <span class="page-info" id="page-info">PAGE 1</span>
+      <button class="terminal-btn" onclick="nextPage()">NEXT ▶</button>
+      <select id="page-size" class="terminal-input" style="max-width:120px;flex:none" onchange="changePageSize()">
+        <option value="50">50 / PAGE</option>
+        <option value="100">100 / PAGE</option>
+        <option value="250">250 / PAGE</option>
+        <option value="9999">ALL</option>
+      </select>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <table id="data-table">
+        <thead>
+          <tr>
+            <th onclick="sortTable(0)">NO <span class="sort-icon">⇅</span></th>
+            <th onclick="sortTable(1)">NAMA &amp; GELAR <span class="sort-icon">⇅</span></th>
+            <th onclick="sortTable(2)">TGL LAHIR <span class="sort-icon">⇅</span></th>
+            <th class="col-rank">PANGKAT</th>
+            <th class="col-nrp" onclick="sortTable(4)">NRP <span class="sort-icon">⇅</span></th>
+            <th onclick="sortTable(5)">PENDIDIKAN <span class="sort-icon">⇅</span></th>
+            <th>TGL SK</th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+
+    <div class="footer">
+      <span>© SATDIK DODIKJUR RINDAM V/BRW — BATCH XXXVIII — CLASSIFIED INTERNAL USE ONLY</span>
+      <span id="footer-count"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================
+// RAW DATA
+// =====================
+const RAW = `18484|1|Dr. Rijal Asnawi, S.Kep.Ns., M.Sos|Tikong|21-07-1994|S3 Ilmu Lingkungan
+18485|2|Moch Asrul Syamsudin, S.A.P., M.A.P.|Bojonegoro|07-05-1997|S2 Administrasi Publik
+18486|3|Imam Harisuddin, S.E., M.Ak|Probolinggo|01-01-1998|S2 Akuntansi
+18487|4|Danang Putrayogi Suganda, S.Pd., M.Ag.|Trenggalek|02-10-1996|S2 Aqidah dan Filsafat Islam
+18488|5|Yulian Muzakki, S.Pd., M.Pd.|Nganjuk|05-07-1996|S2 Ekonomi
+18489|6|Afthon Ilman Mubarok, M.E.|Bondowoso|18-04-1994|S2 Ekonomi Syariah
+18490|7|Putera Bangkit Reformasi, S.H., M.H.|Blitar|26-05-1998|S2 Hukum
+18491|8|Dede Putera Astianto Laksana, S.H., M.H.|Denpasar|21-09-1996|S2 Hukum
+18492|9|Mohammad Sugi Hartono, S.H., M.H.|Pamekasan|15-12-1998|S2 Hukum Ekonomi Syariah
+18493|10|M. Zainuri Arham, M.H.|Jember|30-04-1997|S2 Hukum Keluarga
+18494|11|Achmad Rudda Ilainarrohman, M.H.|Blitar|09-03-2000|S2 Hukum Keluarga Islam
+18495|12|Wahyu Ihsan, S.Ag., M.Ag.|Madiun|05-03-1999|S2 Ilmu Al-Qur'an dan Tafsir
+18496|13|Marid C. Saputro, S.Kom., S.H., M.H.|Malang|20-03-1995|S2 Ilmu Hukum
+18497|14|Much Zuyyinal Haqqul Barir, M.Kom.|Nganjuk|17-09-1996|S2 Infomatika Sains dan Teknologi
+18498|15|Ahmad Dhairobi Nur, Lc., M.Ag.|Probolinggo|13-05-1996|S2 Islamic Studies
+18499|16|Dhimas Onny Permadi, S.Pd., M.Pd.|Kediri|12-04-1996|S2 Keguruan Bahasa Inggris
+18500|17|Ahmad Mukhlasul Abidin, S. H., M. Kn.|Lumajang|06-10-1998|S2 Kenotariatan
+18501|18|Achmad Ghozali, M.Pd.|Bangkalan|18-11-1996|S2 Magister Manajemen Pendidikan Islam
+18502|19|Irfan Susiyana Putra, S.Pd., M.Pd.|Probolinggo|05-09-1996|S2 Magister Pendidikan Bahasa Inggris
+18503|20|Ahmad Jalaludin, S.Pd., M.Pd.|Malang|22-10-1995|S2 Manajamen Pendidikan Islam
+18504|21|M.A. Darmawan, S.E., M.M.,M.Pd.|Pasuruan|09-05-1997|S2 Manajemen
+18505|22|Moch. Kukuh Widyatmoko, M.M.|Probolinggo|07-09-1996|S2 Manajemen
+18506|23|Jufendri, S.E.,M.M|Wacuala|08-07-1995|S2 Manajemen
+18507|24|Ryan Nugraha, S.Pi., M.M.|Jakarta|28-07-1999|S2 Manajemen
+18508|25|Ahmad Syamsu Lutfi, M.Pd.|Trenggalek|12-05-2000|S2 Manajemen Pendidikan Islam
+18509|26|M. Husyem Hidayatus Syech, M.Pd.|Malang|11-07-1997|S2 Manajemen Pendidikan Islam
+18510|27|Ahmad Saiful Rizal, S.Si., M.Si.|Jember|16-11-1996|S2 Matematika
+18511|28|Mohammad Sulthoni Ashari, S.Pt.,M.Pt.|Jember|24-12-1996|S2 Nutrisi dan Makanan Ternak
+18512|29|M. Agung Hidayat Ali, S. Pd., M.Pd.|Trenggalek|12-03-1998|S2 Pendidikan Agama Islam
+18513|30|Mochammad Hilmi Farisi, M.Pd.|Probolinggo|22-11-1998|S2 Pendidikan Agama Islam
+18514|31|Muhammad Faroq, M.Pd.|Probolinggo|07-06-1996|S2 Pendidikan Agama Islam
+18515|32|Tjie Yan Sufi D.T. Larantuka, S.Pd., M.Pd.|Malang|16-10-2000|S2 Pendidikan Agama Islam
+18516|33|Afifudin Al Hadiq, M.Pd.|Pacitan|20-10-1999|S2 Pendidikan Agama Islam
+18517|34|Muhammad Abqoriy, M.Pd.|Lumajang|25-11-1998|S2 Pendidikan Agama Islam
+18518|35|Mochammad Syihabbudin, M.Pd.|Pasuruan|02-02-1996|S2 Pendidikan Agama Islam
+18519|36|Afad Abdul Ghofur, M.Pd.|Trenggalek|30-04-1995|S2 Pendidikan Agama Islam
+18520|37|Sarif Hidayatullah, S.Pd.M.Pd.|Bondowoso|15-04-1999|S2 Pendidikan Agama Islam
+18521|38|Moch Ichwan Triantono, S.Pd., M.Pd.|Jember|22-10-1996|S2 Pendidikan Ilmu Pengetahuan Alam
+18522|39|Syafri Milanto, S.Pd., M.Pd.|Pamekasan|08-06-1998|S2 Pendidikan Sains
+18523|40|Bias Tri Banadi, S.Tr.P., M.P.|Banyuwangi|06-03-1997|S2 Pertanian
+18524|41|Ahmad Armaja, S.P., M.P.|Jember|23-10-1995|S2 Pertanian Agribisnis
+18525|42|Anwar Syaddad, S.T.|Pamekasan|11-11-2000|S2 Teknik Elektro
+18526|43|Ahmad Arif Fathoni, S.T., M.T.|Lamongan|03-08-1998|S2 Teknik Industri
+18527|44|Feriyadi, S.Sos.|Sampit|25-05-1995|S1 Administrasi
+18528|45|Erwin Arizaldy Putra, S. AB.|Jombang|20-06-2000|S1 Administrasi Bisnis
+18529|46|Dedy Widiananto, S.AB|Kediri|16-12-1996|S1 Administrasi Bisnis
+18530|47|Feizar Pratama Wijaya, S.A.N.|Sumenep|10-04-1996|S1 Administrasi Negara
+18531|48|Agung Novan Hidayat, S.Sos.|Jember|02-11-1997|S1 Administrasi Negara
+18532|49|Achmad Fathullah, S.Ap.|Probolinggo|04-06-1996|S1 Administrasi Negara
+18533|50|Didik Maulana, S.Sos.|Jember|27-01-1997|S1 Administrasi Negara
+18534|51|Muhammad Wisam Anugrah, S.Ap.|Ponorogo|07-07-2001|S1 Administrasi Publik
+18535|52|Muhammad Rizaldi, S.A.P.|Malang|28-03-1999|S1 Administrasi Publik
+18536|53|Mohammad Idi, S.A.P.|Pamekasan|10-07-1997|S1 Administrasi Publik
+18537|54|Sevian Putra Fahmiyono, S.A.P.|Bojonegoro|07-01-1996|S1 Administrasi Publik
+18538|55|M. Fahrur Rouzy Arief, S.A.P.|Sumenep|24-02-2001|S1 Administrasi Publik
+18539|56|Digo Rahman Pribadi, S.A.P.|Sumenep|29-06-1996|S1 Administrasi Publik
+18540|57|Shofil Fuad Madani, S.Pd.|Situbondo|11-07-2001|S1 Administrasi Publik
+18541|58|Hermanto Edy Susilo, S.A.P.|Blitar|16-04-1998|S1 Administrasi Publik
+18542|59|Bernatdi Ahmed Kensadewa, S.A.P.|Jombang|03-08-2002|S1 Administrasi Publik
+18543|60|Humaidi Syaikh Thariq, S.Kes.|Sumenep|05-04-2001|S1 Administrasi Rumah Sakit
+18544|61|Iqbal Ikarema Bawono, S.Kes.|Malang|11-08-2001|S1 Administrasi Rumah Sakit
+18545|62|Fernanda Ibra Ardiansyah, S.Kes.|Kediri|06-10-2000|S1 Administrasi Rumah Sakit
+18546|63|Muhammad Adhom, S.Kes.|Probolinggo|02-05-2002|S1 Administrasi Rumah Sakit
+18547|64|Achmad Ilham Akbar, S.Ag.|Pasuruan|10-05-1998|S1 Agama
+18548|65|Nur Cholis, S.P.|Pasuruan|23-04-1999|S1 Agribisnis
+18549|66|Kemal Damar Sukardi, S.P.|Surabaya|26-05-2002|S1 Agribisnis
+18550|67|Rausanfikri Hafiz, S.P.|Ciamis|21-03-1996|S1 Agribisnis
+18551|68|Dany Setya Pradana, S.P.|Blitar|03-12-1996|S1 Agribisnis
+18552|69|Steve David Ronaldo, S.P.|Malang|20-07-2002|S1 Agribisnis
+18553|70|Petrus D. Febrian Twenty Dua, S.P.|Madiun|20-02-2001|S1 Agribisnis
+18554|71|Hamdan Hasuna Kafi, S.P.|Blitar|04-09-2001|S1 Agribisnis Pertanian
+18555|72|Muhammad Faqihuddin, S.P.|Trenggalek|26-09-2001|S1 Agroekoteknologi
+18556|73|Muhammad Rafi Bamratama, S.P.|Malang|23-05-1999|S1 Agroekoteknologi
+18557|74|Aldo Atma Prasetyo Chaq, S.P.|Probolinggo|25-02-1996|S1 Agroteknologi
+18558|75|Kholifian Mauludani, S.P.|Magetan|10-07-1999|S1 Agroteknologi
+18559|76|Barik Lana, S.P.|Lampung|10-01-2000|S1 Agroteknologi
+18560|77|Bagus Priyambodo, S.P.|Palopo|09-10-1999|S1 Agroteknologi
+18561|78|La Ode Ruslan, S.P|Bangkali|02-04-1996|S1 Agroteknologi
+18562|79|Ferdy Hermawan Yulianto, S.P.|Samarinda|24-07-1999|S1 Agroteknologi
+18563|80|Ilyas Syams Sentosa, S.P.|Probolinggo|03-07-1997|S1 Agroteknologi
+18564|81|Aldo Dwi Agustian, S.P.|Tulungagung|01-08-1997|S1 Agroteknologi
+18565|82|Maftuh Pralingga Dwi Kurniawan, S.P.|Malang|17-04-1995|S1 Agroteknologi
+18566|83|Nabaut Thoriq, S.P.|Pamekasan|19-07-1999|S1 Agroteknologi
+18567|84|Dede Banizar Fajrin, S.P.|Pasuruan|11-02-2002|S1 Agroteknologi
+18568|85|Gusti Alfiansyah, S.P.|Bondowoso|20-04-2000|S1 Agroteknologi
+18569|86|Ramadhani Rahmad Habibie, S.P.|Pasuruan|24-01-1997|S1 Agroteknologi
+18570|87|Muhammad Noer Kholis, S.P.|Sumenep|14-10-1999|S1 Agroteknologi
+18571|88|Taufik Hidayat Halulanga, S.P|Lampeapi|07-01-2000|S1 Agroteknologi
+18572|89|Guruh Firnanda Reynaldy, S. Pi.|Tulungagung|22-03-1996|S1 Akuakultur
+18573|90|Era Perdana, S.Ak|Malang|16-06-1998|S1 Akuntansi
+18574|91|Achmad Wildan Kadarisman, S.E.|Malang|15-11-1995|S1 Akuntansi
+18575|92|Alfin Fikri Rizaldi, S.Pd.|Malang|20-11-1999|S1 Akuntansi
+18576|93|Fadilah Fahmil Tri Saputra, S.Ak.|Bondowoso|08-11-1997|S1 Akuntansi
+18577|94|Moh. Ali Sa'Di, S.E.|Sumenep|14-12-1997|S1 Akuntansi
+18578|95|Moh Rofiqi Zain, S.Ak.|Pamekasan|25-04-2002|S1 Akuntansi
+18579|96|Diki Rosikin, S.Akun.|Bondowoso|16-12-1999|S1 Akuntansi
+18580|97|Mohammad Zeinur Rizki, S.Pd.|Jombang|13-04-1996|S1 Akuntansi
+18581|98|Ahmad Zainuddin, S.Ak.|Sumenep|10-11-1997|S1 Akuntansi
+18582|99|Kevin Bagus Prasdita S.Ak.|Madiun|08-12-1996|S1 Akuntansi
+18583|100|Tio Henri Subakti, S.Ak.|Sampang|18-03-1999|S1 Akuntansi
+18584|101|Ilham Fatkhur Rozi, S.Ak.|Lumajang|11-07-1999|S1 Akuntansi
+18585|102|Muhammad Nasrul Sholehuddin, S.Ak.|Pasuruan|02-12-1998|S1 Akuntansi
+18586|103|Muhammad Umar, S.Ak.|Lumajang|23-02-1998|S1 Akuntansi
+18587|104|Bintara Duta Laurentsio, S.Ak.|Blitar|22-06-2004|S1 Akuntansi
+18588|105|Abyantara Azmi Prasojo, S.E.|Surabaya|11-02-1999|S1 Akuntansi
+18589|106|Dwi Crysnanda Oktafian, S.Ak.|Nganjuk|30-10-1998|S1 Akuntansi
+18590|107|Thomas Alif Fatoni, S.Ak.|Lumajang|31-05-1997|S1 Akuntansi
+18591|108|Ulin Nuha, S.Ak.|Lumajang|10-06-1998|S1 Akuntansi
+18592|109|John Ari Wijaya, S.Ak.|Pacitan|10-05-1996|S1 Akuntansi
+18593|110|Ainul Yaqin, S.Ak.|Lumajang|02-11-2001|S1 Akuntansi
+18594|111|Mohammad Fernando, S.Ak.|Banyuwangi|25-02-2001|S1 Akuntansi
+18595|112|Ma'Ruf,S.Sos|Duruka|30-08-1996|S1 Antropologi
+18596|113|Khalilurrahman, S.Ag.|Sumenep|23-09-1998|S1 Aqidah Filsafat Islam
+18597|114|Ainul Yaqin, S.Hum.|Sumenep|02-11-1996|S1 Bahasa dan Sastra Arab
+18598|115|Muhammad Syahrul Mujib, S.Hum.|Tulungagung|07-01-1998|S1 Bahasa dan Sastra Arab
+18599|116|Rohmat Hidayat, S.Pd.|Probolinggo|06-09-2001|S1 Bahasa Indonesia
+18600|117|Ramadhana Wahyu Pratama, S.Pd.|Pacitan|22-01-1996|S1 Bimbingan dan Konseling
+18601|118|Syahlinas Azigha Zaky, S.Pd.|Kab. Ngawi|17-01-2000|S1 Bimbingan dan Konseling
+18602|119|Erlangga Putra Ajie, S.Sos.|Madiun|30-10-1998|S1 Bimbingan Konseling Islam
+18603|120|Ubaidillah Ferza Gautama, S.Sos.|Blitar|09-10-1999|S1 Bimbingan Konseling Islam
+18604|121|Muhammad Alfin Bardani, S.Sos.|Bondowoso|27-03-2002|S1 Bimbingan Konseling Islam
+18605|122|Muhammad Iffatul Lathoif, S.Si.|Tulungagung|21-02-1999|S1 Biologi
+18606|123|Ahmad Abror, S.Si.|Kediri|06-12-1996|S1 Biologi
+18607|124|Krisna Sandi Bagaskara, S.Si.|Situbondo|19-01-2001|S1 Biologi
+18608|125|Riv'An Ahbab Shorih, S.Si.|Lamongan|09-01-2000|S1 Biologi
+18609|126|Rayhan Amroe Laksana, S.Pi.|Situbondo|27-09-1998|S1 Budidaya Perairan
+18610|127|Abdul Gafur, S.Pi.|Situbondo|23-10-2000|S1 Budidaya Perairan
+18611|128|Muhamad Jufriyadin,S.Pi|Wakeakea|10-10-1997|S1 Budidaya Perairan
+18612|129|Mochammad Abdul Khodir, S.Ds.|Malang|20-01-1997|S1 Desain Komunikasi Visual
+18613|130|Yori Sujatmiko, S.Ds.|Trenggalek|23-06-1998|S1 Desain Komunikasi Visual
+18614|131|Alvian Pratama Putra Pambagio, S.Ds.|Malang|14-07-1999|S1 Desain Komunikasi Visual
+18615|132|Rezkyanori N.P. Pracakaputra, S.Ds.|Blitar|03-11-2001|S1 Desain Komunikasi Visual
+18616|133|Lukmanul Hakim, S.E.|Probolinggo|04-11-2000|S1 Ekonomi
+18617|134|Ahmad Kuzaini, S.E.|Nganjuk|25-02-2000|S1 Ekonomi
+18618|135|Fadhol Ibrahim, S.M.|Bondowoso|12-04-1997|S1 Ekonomi
+18619|136|Muhammad Rifqi Adiansyah, S.M.|Sidoarjo|01-12-2002|S1 Ekonomi dan Bisnis
+18620|137|Indra Kurnia Saputra, S.E.|Trenggalek|06-10-2000|S1 Ekonomi dan Bisnis Islam
+18621|138|Moh. Farid Muriawan, S.E.|Nganjuk|09-06-1996|S1 Ekonomi dan Bisnis Islam
+18622|139|Roby Hadi Permana, S.E.|Probolinggo|09-06-1998|S1 Ekonomi dan Bisnis Islam
+18623|140|Abdul Hafed, S.E.|Jember|28-01-2002|S1 Ekonomi Islam
+18624|141|Primadany Yusuf Sucianto, S.E.|Pacitan|10-12-1997|S1 Ekonomi Islam
+18625|142|Saifullah, S.E.|Sumenep|21-02-1996|S1 Ekonomi Islam dan Bisnis
+18626|143|Gurit Marga Pandu Agustian, S.E.|Ngawi|12-06-1996|S1 Ekonomi Manajemen
+18627|144|Wahyu Senoprabowo, S.M.|Nganjuk|20-10-1997|S1 Ekonomi Manajemen
+18628|145|Oki Dwi Stiawan, S.M.|Banyuwangi|06-10-2000|S1 Ekonomi Manajemen
+18629|146|Ahmad Afriadi, S.M.|Sumenep|14-04-1996|S1 Ekonomi Manajemen
+18630|147|Ahmad Huda, S.M.|Jember|10-09-2000|S1 Ekonomi Manajemen Bisnis
+18631|148|Fresha Fany Adi Sasongko, S.E.|Magetan|16-07-1999|S1 Ekonomi Pembangunan
+18632|149|David Adhi Pratama, S.E.|Nganjuk|03-10-1999|S1 Ekonomi Pembangunan
+18633|150|Davied Radhika Saputra, S.E.|Malang|07-06-2001|S1 Ekonomi Pembangunan
+18634|151|Burhanuddin Rabbani, S.E.|Bondowoso|19-12-1995|S1 Ekonomi Pembangunan
+18635|152|Nataniel Briand Remetwa, S.E.|Jayapura|26-12-2002|S1 Ekonomi Pembangunan
+18636|153|Mumaiziz Sadam Balfaqih, S.E.|Nganjuk|16-10-1997|S1 Ekonomi Pembangunan
+18637|154|Choirul Fathoni, S.Pd.|Malang|25-10-1995|S1 Ekonomi Pembangunan
+18638|155|Afan Sunu, S.E.|Malang|19-10-2001|S1 Ekonomi Pembangunan
+18639|156|Pratama Rezky Zuhaidi, S.E.|Tebing Tinggi|02-06-2002|S1 Ekonomi Pembangunan
+18640|157|Hasbi Maulana, S.E.|Pacitan|22-03-2002|S1 Ekonomi Syariah
+18641|158|Muhammad Vicky Rizaldi, S.E.|Kediri|22-06-1999|S1 Ekonomi Syariah
+18642|159|Yongki Rimba Arisma, S.E.|Tulungagung|15-08-2001|S1 Ekonomi Syariah
+18643|160|Khoirul Musyafiin, S.E.|Ngawi|21-06-1996|S1 Ekonomi Syariah
+18644|161|Muhammad Ferdo Syaifullah, S.E.|Bondowoso|08-11-1999|S1 Ekonomi Syariah
+18645|162|Frendie Ardie Tama, S.E.|Trenggalek|16-11-1997|S1 Ekonomi Syariah
+18646|163|Dede Dwi Cahyo, S.E.|Tulungagung|11-12-1998|S1 Ekonomi Syariah
+18647|164|Mohammad Isbad, S.E.|Jember|07-06-1999|S1 Ekonomi Syariah
+18648|165|Muhammad Ferdi Syaifullah, S.E.|Bondowoso|08-11-1999|S1 Ekonomi Syariah
+18649|166|Muid Tutus Ardiansyah, S.E.|Kediri|20-11-1995|S1 Ekonomi Syariah
+18650|167|Muhammad B. Sholeh Juniarto, S.E.|Nganjuk|29-06-1997|S1 Ekonomi Syariah
+18651|168|Mohammad Azka Nurrohman, S.E.|Blitar|20-06-2001|S1 Ekonomi Syariah
+18652|169|Roisus Sholeh, S.E.|Pamekasan|08-12-2000|S1 Ekonomi Syariah
+18653|170|M Rofiek, S.E.|Sumenep|11-04-1998|S1 Ekonomi Syariah
+18654|171|Rifki Heri Wifianto, S.E.|Pamekasan|24-07-1997|S1 Ekonomi Syariah
+18655|172|Samsul Muarif, S.E.|Nganjuk|12-03-1996|S1 Ekonomi Syariah
+18656|173|Ahmad Faez Zamani, S.E.|Probolinggo|20-07-1997|S1 Ekonomi Syariah
+18657|174|Mohamad Burhan Sidqi, S.E.|Tulungagung|11-08-1999|S1 Ekonomi Syariah
+18658|175|Muchtar Kusuma, S.E.|Tulungagung|28-03-1997|S1 Ekonomi Syariah
+18659|176|M. Aminullah, S.E.|Probolinggo|25-05-2000|S1 Ekonomi Syariah
+18660|177|Ach. Nurfaisi, S.E.|Sumenep|07-06-1996|S1 Ekonomi Syariah
+18661|178|Ismail, S.E.|Bangkalan|05-01-2000|S1 Ekonomi Syariah
+18662|179|Adamas Adhy Prasetya, S.E.|Malang|17-10-1998|S1 Ekonomi, Keuangan dan Perbankan
+18663|180|Syafri Syukron Ma'Mun, S.Pd.|Tuban|11-08-1999|S1 Fakultas Agama Islam
+18664|181|Moh Wahyu Ramadhan, S.AP.|Banyuwangi|01-02-1997|S1 Fakultas Ilmu Sosial dan Ilmu Politik
+18665|182|Ahmad Ali Ulan Saniq, S.Pd.|Bojonegoro|26-06-2001|S1 Fakultas Keguruan dan Ilmu Pendidikan
+18666|183|Afif Baihaqi Verinza, S.Pd.|Pacitan|14-11-1995|S1 Fakultas Keguruan dan Ilmu Pendidikan
+18667|184|Muhammad Andre Yuko Ardi, S.Farm.|Lumajang|01-07-1996|S1 Farmasi
+18668|185|Udin Dwi Prayogo, S.Farm.|Ngawi|01-12-1997|S1 Farmasi
+18669|186|Achmad Fatikhul Arifin, S.Si.|Kediri|21-04-1995|S1 Fisika
+18670|187|Muhammad Fadli Rohman Rizaldi, S.Si.|Pasuruan|10-09-2002|S1 Fisika
+18671|188|Galih Teguh Fernanda, S.Si.|Malang|29-04-1999|S1 Fisika Murni
+18672|189|Praba Anindita Dewantara, S.Geo.|Madiun|02-12-1995|S1 Geografi
+18673|190|Mohammad Nur Widarto, S.Pd.|Probolinggo|01-04-1999|S1 Geografi
+18674|191|Nur Afni Hidayat, S.Gz.|Bondowoso|12-12-2001|S1 Gizi
+18675|192|Subhan Zain Al Muflihin, S.Gz.|Ponorogo|02-08-1995|S1 Gizi Kesehatan
+18676|193|Krishnayana Budi Pratama, S.P.|Lumajang|07-05-1996|S1 Hama Penyakit Tanaman
+18677|194|Bayu Aji Pandamingrat, S.Sos.|Nganjuk|09-07-1998|S1 Hubungan Internasional
+18678|195|Muhammad Ilham Laksana Pasya, S.Sos.|Surabaya|02-05-2002|S1 Hubungan Internasional
+18679|196|Emeraldy Setya Chalik, S.IP.|Malang|01-07-2002|S1 Hubungan Internasional
+18680|197|Galang Faqih Ichsan Fawaitd, S.H.|Probolinggo|23-10-2000|S1 Hukum
+18681|198|Muhammad Afif Syarifudin, S.H.|Trenggalek|24-08-1999|S1 Hukum
+18682|199|Mohammad Alfan, S.H.|Malang|28-07-2002|S1 Hukum
+18683|200|Dwiki Aditya Nugraha, S.H.|Malang|23-10-1999|S1 Hukum
+18684|201|Ade Rizki Pranova, S.H.|Jember|07-11-1995|S1 Hukum
+18685|202|Fredi Arif Mustofa, S.H.|Banyuwangi|21-08-1996|S1 Hukum
+18686|203|Julian Rizal Dwi Nugroho, S.H.|Banyumas|17-07-2001|S1 Hukum
+18687|204|Ananda Rizki Hidayatullah, S.H.|Blitar|25-04-2002|S1 Hukum
+18688|205|Endi Berlian, S.H.|Jombang|15-10-1996|S1 Hukum
+18689|206|Difal Agung Nugroho, S.H.|Sumenep|17-01-2002|S1 Hukum
+18690|207|Ahmad Farid Anam, S.H.|Lumajang|19-05-2000|S1 Hukum
+18691|208|Dimas Novaris Agsanda, S.H.|Malang|06-11-2000|S1 Hukum
+18692|209|Imam Rodhi, S.H.|Kediri|16-05-2000|S1 Hukum
+18693|210|Nahendra Yoga Bayu Pratama, S.H.|Kediri|19-04-2001|S1 Hukum
+18694|211|Khalid Baihaqi Amarullah Nur, S.H.|Malang|01-03-1997|S1 Hukum
+18695|212|Mohammad Wasil, S.H.|Bondowoso|03-02-1996|S1 Hukum
+18696|213|Bahrudin Ihwan, S.H.|Malang|02-10-1997|S1 Hukum
+18697|214|Rizal Alfarizy, S.H.|Bangkalan|15-10-2000|S1 Hukum
+18698|215|Bhirawa Surya Kentana, S.H.|Malang|16-03-1999|S1 Hukum
+18699|216|Maulana Ilham, S.H.|Pasuruan|03-04-1998|S1 Hukum Ekonomi Syariah
+18700|217|Abdi Yusuf Rifadin, S.H.|Madiun|27-04-2000|S1 Hukum Ekonomi Syariah
+18701|218|Husen Muhammad Muzaqi, S.H.|Ponorogo|28-04-2001|S1 Hukum Ekonomi Syariah
+18702|219|Moh Fadli, S.H.|Malang|21-09-2000|S1 Hukum Ekonomi Syariah
+18703|220|Thowilus Shidqi, S.H.|Pamekasan|02-11-2001|S1 Hukum Ekonomi Syariah
+18704|221|Leo Dwi Pradana, S.H.|Tulungagung|09-06-2001|S1 Hukum Ekonomi Syariah
+18705|222|Pandu Prabowo Mukti, S.H.|Ponorogo|08-08-1998|S1 Hukum Ekonomi Syariah
+18706|223|Yusufa Sidarta, S.H.|Pacitan|04-05-2000|S1 Hukum Keluarga Islam
+18707|224|Choirul Khikam, S.H.|Trenggalek|13-08-1999|S1 Hukum Keluarga Islam
+18708|225|David Fernando, S.H.|Tulungagung|08-12-2000|S1 Hukum Keluarga Islam
+18709|226|Niza Muddin Azhari, S.H.|Tulungagung|22-10-1999|S1 Hukum Keluarga Islam
+18710|227|Auzan Hilfi Nurhaikal, S.H.|Madiun|01-06-2000|S1 Hukum Keluarga Islam
+18711|228|Moh. Abdul Malik Halwan Ansori, S.H.|Banyuwangi|08-01-2000|S1 Hukum Keluarga Islam
+18712|229|Imam Abulayusi, S.H.|Pamekasan|26-05-1999|S1 Hukum Keluarga Islam
+18713|230|Faruq Nurhuda, S.H.|Ngawi|30-07-1995|S1 Hukum Keluarga Islam
+18714|231|Achmad Nur Rozikin, S.H.|Banyuwangi|22-11-2001|S1 Hukum Keluarga Islam
+18715|232|Risqi Wahyudatama, S.H.|Ponorogo|19-08-1995|S1 Hukum Keluarga Islam
+18716|233|Muhammad Danang Fitranto, S.H.|Blitar|01-01-2001|S1 Hukum Keluarga Islam
+18717|234|Ahmad Abdullah Asadurrohman, S.H.|Bojonegoro|18-11-2000|S1 Hukum Keluarga Islam
+18718|235|Abdul Rohman Nafis, S.H.|Bojonegoro|06-02-2000|S1 Hukum Keluarga Islam
+18719|236|Khoirul Anam, S.H.|Probolinggo|27-12-1997|S1 Hukum Pidana Islam
+18720|237|Moh. Iwan Fahmi, S.H.|Sidoarjo|05-05-1998|S1 Hukum Pidana Islam
+18721|238|Ahmad Zainal Abidin, S.H.|Surabaya|04-07-1999|S1 Hukum Publik Islam
+18722|239|Mochamad Aziz Shodikin, S.H.|Tulungagung|20-10-2000|S1 Hukum Tata Negara
+18723|240|Maulana Yasin Alibi, S.H.|Banyuwangi|18-11-2000|S1 Hukum Tata Negara
+18724|241|Amalya Yoga Syahroni, S.H.|Nganjuk|18-02-2001|S1 Hukum Tata Negara
+18725|242|Nur Faliq Abidin, S.H.|Kediri|11-09-1999|S1 Hukum Tata Negara
+18726|243|Atip Zulah Rohman, S.H.|Trenggalek|21-02-1996|S1 Hukum Tata Negara
+18727|244|Lukman Hakim, S.H.|Blitar|11-10-2001|S1 Hukum Tata Negara
+18728|245|Muhammad Dyani Ulkhak, S.H.|Trenggalek|18-06-2000|S1 Hukum Tata Negara
+18729|246|Devis Indera Permana, S.H.|Tulungagung|28-02-1998|S1 Hukum Tata Negara
+18730|247|Achmad Charis Zuhud, S.H.|Malang|26-09-2000|S1 Hukum Tata Negara
+18731|248|Yusuf Afandi, S.A.B.|Kediri|03-10-1999|S1 Ilmu Administrasi
+18732|249|Dodik Iswahyudianto, S.A.B.|Pasuruan|04-03-1998|S1 Ilmu Administrasi Bisnis
+18733|250|Agus Andriyanto, S.Sos.|Jember|01-08-1996|S1 Ilmu Administrasi Negara
+18734|251|Wahyudi Dwi Aprisusetyo, S.A.P.|Tulungagung|20-04-2000|S1 Ilmu Administrasi Publik
+18735|252|Mohammad Hibatul Wafi, S.AP.|Lumajang|12-12-1994|S1 Ilmu Administrasi Publik
+18736|253|Agung Prasetiyo, S.Ap.|Lumajang|05-02-1995|S1 Ilmu Administrasi Publik
+18737|254|Muhammad Fathur Rozaq, S.Ag.|Probolinggo|15-08-2001|S1 Ilmu Al-Qur'an dan Tafsir
+18738|255|Muhammad R. Rakha Firmansyah, S.Ag.|Jember|15-07-1998|S1 Ilmu Al-Qur'an dan Tafsir
+18739|256|Nur Fatku Rohman, S.Ag.|Tulungagung|21-01-1996|S1 Ilmu Al-Qur'an dan Tafsir
+18740|257|Hamdani Widodo, S.Ag.|Pasuruan|19-02-1998|S1 Ilmu Al-Qur'an dan Tafsir
+18741|258|Izza Fastawa Hamim, S.Ag.|Madiun|03-08-1999|S1 Ilmu Al-Qur'an dan Tafsir
+18742|259|Yon Adiguna, S.Ag.|Sumenep|16-03-2001|S1 Ilmu Al-Qur'an dan Tafsir
+18743|260|Aris Wahyudi, S.Ag.|Bogor|14-04-2000|S1 Ilmu Al-Qur'an dan Tafsir
+18744|261|Qiwamul Muhsinin, S.Ag.|Sumenep|22-04-1996|S1 Ilmu Al-Qur'an dan Tafsir
+18745|262|Achmad Ezar Abdillah, S.Pt.|Lamongan|30-10-1998|S1 Ilmu dan Industri Peternakan
+18746|263|Elmico Duta Amordiaz, S.E.|Malang|08-08-2001|S1 Ilmu Ekonomi
+18747|264|Baharudin Rosyid, S.E.|Jember|10-02-2000|S1 Ilmu Ekonomi
+18748|265|Adam Abdul Aziz, S.E.|Bekasi|09-08-1995|S1 Ilmu Ekonomi
+18749|266|Muhari, S.E.|Probolinggo|07-03-2000|S1 Ilmu Ekonomi
+18750|267|Diki Alvique Wibowo, S.E.|Viqueque|31-03-1997|S1 Ilmu Ekonomi Pembangunan
+18751|268|Rifky Aditya Pradana, S.H.|Blitar|30-01-1997|S1 Ilmu Falak
+18752|269|Edwin Agung Prayoga, S.Gz|Malang|28-10-1997|S1 Ilmu Gizi
+18753|270|Youngki Pradipta, S.Gz.|Malang|10-08-1996|S1 Ilmu Gizi
+18754|271|Bachtiar Ardo Shasena, S.H.|Kediri|06-07-2001|S1 Ilmu Hukum
+18755|272|Hoiruddin, S.H.|Situbondo|25-06-1997|S1 Ilmu Hukum
+18756|273|Christian Anantha Adi Wirana, S.H.|Blitar|06-08-1999|S1 Ilmu Hukum
+18757|274|Fitroh Bagus Kurniawan, S.H.|Tuban|27-12-2000|S1 Ilmu Hukum
+18758|275|Riswanda Maikhel Siahaan, S.H.|Banyuwangi|04-05-1997|S1 Ilmu Hukum
+18759|276|Yanuar Arya Satya, S.H.|Ponorogo|04-01-1998|S1 Ilmu Hukum
+18760|277|Amanda Eko Hadi Saputro, S.H.|Malang|29-07-1995|S1 Ilmu Hukum
+18761|278|Alen Mahendra, S.H.|Malang|20-07-1995|S1 Ilmu Hukum
+18762|279|Ardhan Fajar Maulana, S.H.|Malang|25-03-1995|S1 Ilmu Hukum
+18763|280|Alfryan Ilham Rizaldy, S. H.|Malang|06-03-1999|S1 Ilmu Hukum
+18764|281|Reza Nalendra Buana, S.H.|Jember|09-09-1999|S1 Ilmu Hukum
+18765|282|Muhammad Syeisar Nanda Prawira, S.H.|Banyuwangi|05-11-1996|S1 Ilmu Hukum
+18766|283|Moch. Agus Winarno, S.H.|Pamekasan|23-02-1997|S1 Ilmu Hukum
+18767|284|Salman Alfarizi, S.H.|Sumenep|03-07-1999|S1 Ilmu Hukum
+18768|285|Muhammad Taufiqurrahman, S.H.|Pamekasan|30-01-1998|S1 Ilmu Hukum
+18769|286|Raga Taruna, S.H.|Magetan|29-05-1997|S1 Ilmu Hukum
+18770|287|Yustus Hendrik Manus, S.H.|Ambon|23-02-1996|S1 Ilmu Hukum
+18771|288|Muhammad Abdul Rofiqy, S.H.|Jember|18-02-2001|S1 Ilmu Hukum
+18772|289|Kusnan Ali, S.H.|Tuban|30-09-2000|S1 Ilmu Hukum
+18773|290|Fatkhur Ramadani, S.H.|Blitar|08-12-1999|S1 Ilmu Hukum
+18774|291|Mahar Febrianto, S.H.|Jakarta|26-02-1997|S1 Ilmu Hukum
+18775|292|Adhitya Rizky Pratama, S.H.|Situbondo|21-04-2000|S1 Ilmu Hukum
+18776|293|Muhammad Rakha Rian Adisuseno, S.H.|Bogor|27-09-1995|S1 Ilmu Hukum
+18777|294|Maulana Ihsan Ghiffary Julistiyan, S.H.|Probolinggo|14-07-1997|S1 Ilmu Hukum
+18778|295|Febrian Alaudin Masudi, S.H.|Tuban|12-02-2000|S1 Ilmu Hukum
+18779|296|Chandra Andreas Cahyana, S.H.|Pusat Damai|28-12-1998|S1 Ilmu Hukum
+18780|297|Arrighi Wildan Al-Fairuzaghi, S.H.|Jember|28-06-1995|S1 Ilmu Hukum
+18781|298|Refidho Aufani Hegar Ganesta, S.H.|Banyuwangi|16-07-2000|S1 Ilmu Hukum
+18782|299|Feri Pradana, S.H.|Jember|05-06-1996|S1 Ilmu Hukum
+18783|300|Khairul Umam, S.H.|Sampang|05-08-1999|S1 Ilmu Hukum
+18784|301|M. Hero Desembryanto, S.H.|Banyuwangi|06-12-1997|S1 Ilmu Hukum
+18785|302|Muhammad Zulfikar Adhar S.H|Soppeng|29-04-1996|S1 Ilmu Hukum
+18786|303|Muh Anhar Saputra S, S.H|Kendari|23-01-2000|S1 Ilmu Hukum
+18787|304|Syauqi Rahman, S.H.|Bondowoso|13-01-1998|S1 Ilmu Hukum
+18788|305|Bagas Putra Kabul Prakasa, S.H.|Nganjuk|27-04-1995|S1 Ilmu Hukum
+18789|306|Muhammad Ilham Suadi, S.H.|Magetan|18-08-2002|S1 Ilmu Hukum Keluarga Islam
+18790|307|Rian Andriyansah, S.Kel.|Cirebon|31-08-1997|S1 Ilmu Kelautan
+18791|308|Reza Achmad Fauzi, S.Si.|Probolinggo|14-11-2001|S1 Ilmu Kelautan
+18792|309|Dwiki Ulsa Prayogi, S.Kel.|Sidoarjo|24-04-1996|S1 Ilmu Kelautan
+18793|310|Galih Hadi Prayoga, S.Or.|Pasuruan|28-06-1999|S1 Ilmu Keolahragaan
+18794|311|Yula Estu Prabowo, S.Or.|Tulungagung|26-07-1997|S1 Ilmu Keolahragaan
+18795|312|Prendi Ludan Pratama, S.Kep.|Malang|28-06-1999|S1 Ilmu Keperawatan
+18796|313|Achmad Gufron, S.Kep.|Pacitan|28-12-1994|S1 Ilmu Keperawatan
+18797|314|Farid Rochman Chakim, S.Kep.|Malang|06-11-1995|S1 Ilmu Keperawatan
+18798|315|Abdul Holik, S.Kep.Ns.|Bangkalan|20-04-1996|S1 Ilmu Keperawatan
+18799|316|Andre Kurniawan, S.Sos.|Banyuwangi|21-01-1997|S1 Ilmu Kesejahteraan Sosial
+18800|317|M. Achsan Nauval, S.Kom.|Pasuruan|17-12-2001|S1 Ilmu Komputer
+18801|318|M Zam Zami, S.Kom.|Palembang|25-02-1996|S1 Ilmu Komputer
+18802|319|M Said, S.Kom.|Pasuruan|15-06-2000|S1 Ilmu Komputer
+18803|320|M Ersam Babul Firdaus, S.Kom.|Pasuruan|24-06-2001|S1 Ilmu Komputer
+18804|321|Yogaswara Kurniawan Sudyanto, S.I.Kom|Probolinggo|31-01-1996|S1 Ilmu Komunikasi
+18805|322|Muhamad Farhan Hidayatullah, S.I.Kom.|Gresik|11-08-2000|S1 Ilmu Komunikasi
+18806|323|Gilang Arif Ristiyanto, S.I.Kom.|Madiun|25-04-1998|S1 Ilmu Komunikasi
+18807|324|Bagas Aditya Putra Utama, S.I.Kom.|Mojokerto|14-02-1998|S1 Ilmu Komunikasi
+18808|325|Nuraldin Thoriqul Haq, S.I.Kom.|Malang|14-11-1997|S1 Ilmu Komunikasi
+18809|326|Arya Nugraha Ramadhan, S.I.Kom.|Sidoarjo|04-12-2001|S1 Ilmu Komunikasi
+18810|327|Fawazul Hakim Al Holifi, S.I.Kom.|Jember|21-01-1997|S1 Ilmu Komunikasi
+18811|328|Mochammad Sa''ad Romadhoni, S.I.Kom.|Malang|09-12-1999|S1 Ilmu Komunikasi
+18812|329|Muhammad Chabibur Rohman, S.I.Kom|Mojokerto|27-09-2001|S1 Ilmu Komunikasi
+18813|330|Perdi Lamhot Manullang, S.I.Kom.|Bangkalan|11-09-1995|S1 Ilmu Komunikasi
+18814|331|Idham Rizky Yudanto, S. I. P.|Tuban|25-09-1999|S1 Ilmu Pemerintahan
+18815|332|Fandri Wahyu Redyanto, S. IP.|Pasuruan|21-06-1995|S1 Ilmu Pemerintahan
+18816|333|Robby Kurniawan Subhan, S.I.P.|Banyuwangi|02-03-2000|S1 Ilmu Pemerintahan
+18817|334|Mujmal Ghanimah Usri, S.I.P.|Sumenep|08-06-2002|S1 Ilmu Pemerintahan
+18818|335|Bagas Ari Bastian, S.I.P.|Tulungagung|11-01-2001|S1 Ilmu Pemerintahan
+18819|336|Mealdi Setia Damyung, S.I.P.|Pacitan|02-05-2000|S1 Ilmu Pemerintahan
+18820|337|Shandy Prabowo, S.Ip.|Ponorogo|16-02-1997|S1 Ilmu Pemerintahan
+18821|338|Ahmad Nur Kholis, S.Pd.|Nganjuk|02-04-1997|S1 Ilmu Pendidikan
+18822|339|Moch Rudi Khoirudin, S.Pd.|Pasuruan|09-08-1998|S1 Ilmu Pendidikan Agama Islam
+18823|340|Wahyudi Kurniawan, S.Pd.|Pamekasan|15-05-1995|S1 Ilmu Pendidikan Bahasa dan Sastra
+18824|341|Naufal Cahya Kurniawan, S.P.|Banyuwangi|02-03-2000|S1 Ilmu Pertanian
+18825|342|Fajar Rohman, S.P.|Banyuwangi|01-01-1998|S1 Ilmu Pertanian
+18826|343|Hadi Samsudin Umar, S.Pt.|Madiun|08-06-1996|S1 Ilmu Peternakan
+18827|344|Moh Fajri, S.Pt.|Sumenep|31-03-2001|S1 Ilmu Peternakan
+18828|345|Sevala Aufal Firmansyah, S. IP.|Kediri|09-05-2001|S1 Ilmu Politik
+18829|346|Fikry Zainul Umam, S.Sos.|Malang|03-12-2000|S1 Ilmu Politik
+18830|347|Muhammad Ilham Akbar, S.IP.|Mojokerto|01-04-1998|S1 Ilmu Politik
+18831|348|Moh. Aldiansyah Prayogo, S.Hum.|Bima|11-03-1999|S1 Ilmu Sejarah
+18832|349|M. Maimun Zarkasi, S.Hum.|Bojonegoro|30-09-1996|S1 Ilmu Sejarah
+18833|350|Ahmad Tri Mahfuddin, S.Hum.|Malang|07-08-2000|S1 Ilmu Sejarah
+18834|351|Andre Ardiyah Maulana, S.P.|Banyuwangi|17-08-1998|S1 Ilmu Tanah
+18835|352|Tegar Dwi Prakoso, S.T.P.|Ponorogo|22-04-2002|S1 Ilmu Teknologi Pangan
+18836|353|Daffa Fadhilah Putra, S.Kom.|Pontianak|26-04-2002|S1 Informatika
+18837|354|Yusuf Irsyaduddin, S.Kom.|Lumajang|01-04-1999|S1 Informatika
+18838|355|Aulia Sabillah Saksaky, S.Kom.|Pacitan|05-09-1998|S1 Informatika
+18839|356|Katon Puji Priatmojo, S.Kom.|Kediri|10-08-1996|S1 Informatika
+18840|357|Brilino Pradika Putra, S.Kom.|Probolinggo|31-01-2001|S1 Informatika
+18841|358|Arif Samdono, S.Kom.|Surabaya|16-11-1999|S1 Informatika
+18842|359|Basmalah A. Maulisuryandhy, S.Kom.|Situbondo|24-05-2002|S1 Informatika
+18843|360|Jalaludin Mohammad Akbar, S.Kom.|Sidoarjo|28-03-2001|S1 Informatika
+18844|361|Surya Ali Imron, S.Kom.|Ngawi|05-03-1998|S1 Informatika
+18845|362|Widi Dwi Kuncoro, S.Hut.|Banyuwangi|19-11-1999|S1 Kehutanan
+18846|363|Muhammad Habibulloh Al Fitroh, S.Hut.|Lumajang|27-02-2001|S1 Kehutanan
+18847|364|Alfian Surya Riyantama, S.Hut.|Trenggalek|11-06-2001|S1 Kehutanan
+18848|365|Ach. Dharul Qudni Firdaus, S.Si.|Sumenep|22-05-1999|S1 Kelautan Perikanan
+18849|366|Fian Rahmanda Dwi Widianto, S.Si.|Mojokerto|16-03-2002|S1 Kelautan Perikanan
+18850|367|Eko Bayu Prakoso, S.Kep.|Magetan|22-08-1999|S1 Keperawatan
+18851|368|Muhammad Zaenullah, S.Kep.Ns.|Bondowoso|17-09-1996|S1 Keperawatan
+18852|369|Tegar Alfian Rachman, S.Kep.|Kediri|02-01-2003|S1 Keperawatan
+18853|370|Achmad Fadol, S.Kep.Ns.|Malang|26-03-1996|S1 Keperawatan
+18854|371|Figa Danang Hidayatulloh, S. Kep.|Pacitan|26-09-1999|S1 Keperawatan
+18855|372|Hizkia Darmawan Praing, S.Kep.|Waingapu|21-04-1997|S1 Keperawatan
+18856|373|Roni Ardiansah, S.Kep., Ners.|Trenggalek|24-08-1999|S1 Keperawatan
+18857|374|Fahim Mirza Kurnia Firdaus, S.Kep.|Sidoarjo|01-05-2000|S1 Keperawatan
+18858|375|Imam Syafi'I, S. K. M.|Sumenep|27-09-1997|S1 Kesehatan Masyarakat
+18859|376|M.Azis Tri Sahputra, S.K.M.|Ponorogo|20-04-1998|S1 Kesehatan Masyarakat
+18860|377|Krisna Febta Setya Bagus, S.K.M.|Blitar|03-02-2002|S1 Kesehatan Masyarakat
+18861|378|Ari Sihabul Fudhula'i, S.KM.|Bondowoso|17-01-2001|S1 Kesehatan Masyarakat
+18862|379|Rizaldi Al Ghibran, S.K.M.|Banyuwangi|15-05-2002|S1 Kesehatan Masyarakat
+18863|380|Justo. S.Km|Wakatobi|14-07-1995|S1 Kesehatan Masyarakat
+18864|381|Edwin Eriansyah, S.Sos.|Probolinggo|03-05-1996|S1 Kesejahteraan Sosial
+18865|382|Yanse Young Pribadi, S.Sos.|Mojokerto|28-05-2002|S1 Kesejahteraan Sosial
+18866|383|Rizky Arjun Firmansyah, S.Bns.|Malang|06-02-2001|S1 Kewirausahaan
+18867|384|Achmad Farichi Sudiyono, S.Pd.|Jombang|05-02-2002|S1 Kimia
+18868|385|Ramadhana Fatahillah Al Akbar, S.Si.|Malang|15-12-2002|S1 Kimia
+18869|386|Davit Permana Tunggal, S.Sos.|Jakarta|13-01-2000|S1 Komunikasi dan Penyiaran Islam
+18870|387|Muamar Roviyanto, S.Sos.|Lumajang|11-11-1996|S1 Komunikasi dan Penyiaran Islam
+18871|388|Singgih Dwi Nirwanto, S.Sos.|Ponorogo|03-06-1999|S1 Komunikasi dan Penyiaran Islam
+18872|389|Muhammad A. Fikriyah Habibie, S.Sos.|Jember|02-12-2000|S1 Komunikasi dan Penyiaran Islam
+18873|390|Moch Chabib Chisbullah, S.Sos.|Nganjuk|22-10-1995|S1 Komunikasi dan Penyiaran Islam
+18874|391|Muhafi Ali Fakhri, S.Sos.|Nganjuk|02-07-1995|S1 Komunikasi dan Penyiaran Islam
+18875|392|Arraflian Rachmansyah Nachranie, S.Sos.|Jember|23-08-2001|S1 Komunikasi dan Penyiaran Islam
+18876|393|Valentino Pribadi, S.I.Kom.|Ponorogo|14-02-2000|S1 Komunikasi Informasi Publik
+18877|394|Wisnu Adityawarman, S.Pd.|Lamongan|02-02-2001|S1 Kurikulum dan Teknologi Pendidikan
+18878|395|Firman Samsu Dhuha, S.E.|Kediri|11-08-2001|S1 Manajeman Bisnis Syariah
+18879|396|Moh. Amar Makruf, S.M.|Probolinggo|03-04-2000|S1 Manajemen
+18880|397|Alvaro Iqbal Agriawan, S.E.|Kediri|10-08-1998|S1 Manajemen
+18881|398|Ramadan Dwi Prawira, S.M.|Blitar|23-12-2000|S1 Manajemen
+18882|399|Abd. Muhwi, S.M.|Sampang|18-07-1999|S1 Manajemen
+18883|400|Dimas Surya Setyawan, S.M.|Jombang|29-10-1997|S1 Manajemen
+18884|401|Hendri Yudha Setiawan, S.M.|Bondowoso|04-05-1996|S1 Manajemen
+18885|402|Syaiful Rizal, S.M.|Sumenep|11-07-1998|S1 Manajemen
+18886|403|Moh. Saivi Saifur Rizal, S.M.|Probolinggo|12-11-2001|S1 Manajemen
+18887|404|Dayana Sis Putra, S.M.|Ngawi|07-12-1996|S1 Manajemen
+18888|405|Brama Ady Putra, S.M.|Nganjuk|25-02-1996|S1 Manajemen
+18889|406|Koirul Rofi, S.E.|Malang|30-05-1998|S1 Manajemen
+18890|407|Lexi Multi Haryono Dandi, S.E.|Sumenep|10-07-1998|S1 Manajemen
+18891|408|Tio Septian Marsiona, S.M.|Sumenep|30-09-1995|S1 Manajemen
+18892|409|Wahyudi Pujianto, S.M.|Mojokerto|23-09-1995|S1 Manajemen
+18893|410|Raka Marchendra Timur, S.M.|Ambon|09-03-1999|S1 Manajemen
+18894|411|Achmad Saifuddin, S.M.|Lamongan|27-02-2001|S1 Manajemen
+18895|412|M Khoirur Roziqin, S.M.|Malang|25-04-1995|S1 Manajemen
+18896|413|Nauval Najib Arinabawi, S.M.|Tulungagung|13-08-1997|S1 Manajemen
+18897|414|Agisga Triaganda Putra, S.M.|Malang|19-08-1999|S1 Manajemen
+18898|415|Ahmad Afandi, S.M.|Pasuruan|17-06-2000|S1 Manajemen
+18899|416|Hanif Rizki Firmansyah, S.M.|Malang|15-07-1999|S1 Manajemen
+18900|417|Irkham Fakhrudin Razi, S.M.|Pasuruan|11-04-1999|S1 Manajemen
+18901|418|Achmat Khotib Habibullah, S.M.|Banyuwangi|01-08-1999|S1 Manajemen
+18902|419|Moh. Fajar Eky Pratama, S.M.|Nganjuk|18-01-1999|S1 Manajemen
+18903|420|Agung Prabowo, S.M.|Palu|22-04-2002|S1 Manajemen
+18904|421|Fahmi Purbaningrum, S.M.|Magetan|10-12-1998|S1 Manajemen
+18905|422|Ahmad Sandy Lazuardi, S.M.|Jember|26-08-2001|S1 Manajemen
+18906|423|Akbar, S.M.|Jayaloka|04-02-2000|S1 Manajemen
+18907|424|Elyezel Putra Pratama Oktobri, S.M.|Jember|25-10-1999|S1 Manajemen
+18908|425|Ryan Panji Wisurya, S.E.|Mojokerto|12-06-1998|S1 Manajemen
+18909|426|Ahmad Junaidi, S.M.|Sumenep|27-05-2000|S1 Manajemen
+18910|427|Achmad Shofan Ifani, S.M.|Malang|30-09-1999|S1 Manajemen
+18911|428|Miftahul Ariefin, S.M.|Bondowoso|26-11-1999|S1 Manajemen
+18912|429|Atras Fahran, S.M.|Bondowoso|02-05-2001|S1 Manajemen
+18913|430|Andika Hendra Setiawan, S.M.|Sentani|09-03-1999|S1 Manajemen
+18914|431|Muhammad Mishbahul Anam, S.M.|Situbondo|06-05-2000|S1 Manajemen
+18915|432|Riyanto, S.M.|Bojonegoro|10-03-1999|S1 Manajemen
+18916|433|Mochamad Muhyi Aldi Yahya, S.M.|Blitar|27-07-2001|S1 Manajemen
+18917|434|Vicky Yusuf Imroni, S.M.|Kediri|11-04-2000|S1 Manajemen
+18918|435|Moh Faizi, S.M.|Bondowoso|23-12-1998|S1 Manajemen
+18919|436|Miftahul Arifin, S.M.|Bondowoso|02-11-1997|S1 Manajemen
+18920|437|Abdillah Alex Murtadho, S.M.|Lumajang|19-11-1999|S1 Manajemen
+18921|438|Rizal Okta Arifudin, S.M.|Probolinggo|31-10-1998|S1 Manajemen
+18922|439|Febrian Markus, S.E.|Malang|09-02-1998|S1 Manajemen
+18923|440|Dhio Kristino Putra, S.M|Nganjuk|08-12-1997|S1 Manajemen
+18924|441|Iqbal Badri Mashuri, S.M.|Nganjuk|25-11-1999|S1 Manajemen
+18925|442|Jenerio Nikko Prazepta, S.E.|Trenggalek|20-09-1995|S1 Manajemen
+18926|443|Doni Mahendra, S.M.|Bondowoso|15-10-1999|S1 Manajemen
+18927|444|Muhammad Afrizal Dwi Prabowo, S.M.|Trenggalek|26-12-1996|S1 Manajemen
+18928|445|Achmad Ferdiansyah, S.Pd.|Malang|27-07-2001|S1 Manajemen
+18929|446|Muhammad Ryan Subakti, S.M.|Pasuruan|04-09-1998|S1 Manajemen
+18930|447|Dimas Prasetyo Wibisono, S.M.|Kediri|30-01-2000|S1 Manajemen
+18931|448|Yudik Koirul Huda, S.M.|Nganjuk|17-07-2000|S1 Manajemen
+18932|449|Sigit Widjaya Jose, S.M.|Probolinggo|12-04-2001|S1 Manajemen
+18933|450|Rahmad Ainul Faqih, S.M.|Sampang|02-11-2001|S1 Manajemen
+18934|451|Pandu Septiyan Tutuko, S.M.|Samarinda|13-09-1996|S1 Manajemen
+18935|452|Wisnu Dwi Candra, S.M.|Malang|18-10-2000|S1 Manajemen
+18936|453|Nova Dwi Kusuma Wardani, S.E.|Nganjuk|24-11-1998|S1 Manajemen
+18937|454|Maulana Wahyu Wardhana, S.M.|Ranai|08-10-2000|S1 Manajemen
+18938|455|Deden Cahyono Putro, S.M.|Lamongan|04-04-1999|S1 Manajemen
+18939|456|Lutfi Saiful Rijal, S.M.|Probolinggo|23-02-1999|S1 Manajemen
+18940|457|Ardhi Gigeh Pranowo, S.M.|Malang|28-07-1999|S1 Manajemen
+18941|458|Husin, S.E.|Pamekasan|10-07-1995|S1 Manajemen
+18942|459|Wahyu Wirawan, S.M.|Lumajang|19-05-1995|S1 Manajemen
+18943|460|Hendro Tri Sulistyono, S.M.|Sidoarjo|24-12-1997|S1 Manajemen
+18944|461|Tito Wira Eka Suryawijaya, S.M.|Malang|02-05-1998|S1 Manajemen
+18945|462|Mochammad Alif Arifin, S.E.|Jombang|14-05-1999|S1 Manajemen
+18946|463|Lalang Putra Priyana, S.M.|Ponorogo|25-05-1996|S1 Manajemen
+18947|464|Muhammad Ali Hasbi Ihsani, S.E.|Jember|19-11-1997|S1 Manajemen
+18948|465|Lutfi, S.E.|Pasuruan|03-08-1995|S1 Manajemen
+18949|466|Rado Dewa Pradana, S.M.|Surabaya|12-07-2001|S1 Manajemen
+18950|467|Mukhammad Nurrohman, S.M.|Pasuruan|13-09-2000|S1 Manajemen
+18951|468|Khoiril Iman, S.E.|Malang|22-09-1999|S1 Manajemen
+18952|469|Aniq Syarifudin, S.M.|Tuban|21-08-1999|S1 Manajemen
+18953|470|Abd. Latif, S.M.|Bangkalan|12-11-1998|S1 Manajemen
+18954|471|Riski Yudha Adi Pratama, S.M.|Malang|14-10-1997|S1 Manajemen
+18955|472|Imron Frendy, S.M.|Situbondo|08-12-1998|S1 Manajemen
+18956|473|Edgar Muhammad, S.M.|Banyuwangi|08-03-1996|S1 Manajemen
+18957|474|Ach. Rifki Fajar Irvansyah, S.M.|Pamekasan|13-04-2002|S1 Manajemen
+18958|475|Muhammad Yunus, S.M.|Probolinggo|28-12-2001|S1 Manajemen
+18959|476|Adi Laksono, S.M.|Jember|28-01-1999|S1 Manajemen
+18960|477|M Haidar Ali Alamsyah, S.M.|Bojonegoro|10-02-2001|S1 Manajemen
+18961|478|Akhmad Syafiudin, S.E.|Mojokerto|05-05-1995|S1 Manajemen
+18962|479|Joko Dwi Handi Saputro, S.E.|Nganjuk|26-03-1997|S1 Manajemen
+18963|480|Kamal Ali Roziq, S.M.|Trenggalek|16-09-1998|S1 Manajemen
+18964|481|Lutfi Manggala Sukma, S.M.|Pacitan|20-01-1999|S1 Manajemen
+18965|482|Lientang Agung Wijaya, S.M.|Blitar|12-08-1997|S1 Manajemen
+18966|483|Abdul Azis B, S.M.|Sukabumi|14-03-1996|S1 Manajemen
+18967|484|Agung Cahyono, S.M.|Pamekasan|25-06-2000|S1 Manajemen
+18968|485|Bagus Pradana Muzhaffar, S.M.|Ponorogo|20-01-1999|S1 Manajemen
+18969|486|Maulana Firdaus Arif, S.M.|Kabar|19-06-2000|S1 Manajemen Bisnis
+18970|487|Diky Bagus Gumelar, S.M.|Blitar|26-10-1998|S1 Manajemen Bisnis
+18971|488|Firdo Yudhantara, S.M.|Bondowoso|07-07-1999|S1 Manajemen Bisnis
+18972|489|Akhmad Alfian Setiawan, S.E.|Probolinggo|12-05-1995|S1 Manajemen Bisnis
+18973|490|Andrean Ilham Abidin, S.E.|Tulungagung|27-01-2002|S1 Manajemen Bisnis Syariah
+18974|491|Alfi Mashuri, S.E.|Trenggalek|27-12-1999|S1 Manajemen Bisnis Syariah
+18975|492|Mohamad Wahyu Ainun Zahrozi, S.Sos.|Bojonegoro|22-03-2002|S1 Manajemen Dakwah
+18976|493|Moh Fais Ridwan, S.Sos.|Probolinggo|26-08-1998|S1 Manajemen Dakwah
+18977|494|Diko Fajrul Firdaus, S.Sos.|Jombang|08-03-2002|S1 Manajemen Dakwah
+18978|495|Ade Rahmatullah, S.M.|Malang|13-04-2000|S1 Manajemen Keuangan
+18979|496|Ahmad Khoirun Nasrudin, S.E.|Bojonegoro|08-03-2002|S1 Manajemen Keuangan Syariah
+18980|497|Muhammad Iqbal Eka Pandagi, S.E.|Tulungagung|12-09-1999|S1 Manajemen Keuangan Syariah
+18981|498|Adiyatma Gian Wirakusuma, S.Tr.M.|Malang|28-04-2001|S1 Manajemen Pemasaran
+18982|499|Abd. Muiz, S.Pd.|Pamekasan|11-10-2001|S1 Manajemen Pendidikan Islam
+18983|500|Jazuli Ahmad, S.Pd.|Trenggalek|05-08-2000|S1 Manajemen Pendidikan Islam
+18984|501|Haris Fatchurrohman, S.Pd.|Tulungagung|01-01-2000|S1 Manajemen Pendidikan Islam
+18985|502|Tatag Kukuh Pratama, S.Pd.|Probolinggo|19-08-1999|S1 Manajemen Pendidikan Islam
+18986|503|Abdul Mu'Id, S.Pd.|Pasuruan|23-03-1995|S1 Manajemen Pendidikan Islam
+18987|504|Haikal Fikri, S.Pd.|Pasuruan|13-06-2000|S1 Manajemen Pendidikan Islam
+18988|505|Ahmad Marzuqi, S.Pd.|Nganjuk|16-05-1999|S1 Manajemen Pendidikan Islam
+18989|506|Baharuddin Yahya, S.Pd.|Bondowoso|02-06-2001|S1 Manajemen Pendidikan Islam
+18990|507|Ahmad Seno Aji, S.Pd.|Jember|11-02-2001|S1 Manajemen Pendidikan Islam
+18991|508|Firman Romadhon, S.Pd.|Bondowoso|17-12-2001|S1 Manajemen Pendidikan Islam
+18992|509|Muhammad Hasbullah, S.Pd.|Situbondo|22-02-2002|S1 Manajemen Pendidikan Islam
+18993|510|Mochammad Hasan Bazri, S.Pd.|Bondowoso|21-09-1999|S1 Manajemen Pendidikan Islam
+18994|511|Hanif Ali Nurisman, S.Pd.|Ponorogo|25-02-2002|S1 Manajemen Pendidikan Islam
+18995|512|Rizal Dwi Kusuma, S.Pd.|Balikpapan|05-11-1998|S1 Manajemen Pendidikan Islam
+18996|513|Zainun Nur Fauzi, S.M.|Bojonegoro|13-02-2000|S1 Manajemen Sumberdaya Manusia
+18997|514|Ade Januar Sujatmico, S.M.|Jember|21-01-1997|S1 Manajemen Sumberdaya Manusia
+18998|515|M Nur Syamsi Yuga Pratama, S.M.|Surabaya|03-04-1996|S1 Manajemen Sumberdaya Manusia
+18999|516|M. Pravasta Rampu Kinataka, S.Pi.|Malang|11-06-2001|S1 Manajemen Sumberdaya Perairan
+19000|517|Axel Dyaning Wiratmoko, S.Pi.|Pacitan|09-03-1998|S1 Manajemen Sumberdaya Perairan
+19001|518|Mabril Syamputra, S.Pi.|Sidoarjo|05-05-1996|S1 Manajemen Sumberdaya Perairan
+19002|519|Danang Tri Sasongko, S.E.|Trenggalek|01-10-2001|S1 Manajemen Zakat dan Wakaf
+19003|520|Muhammad Ilham Suwahyu, S.Mat.|Tulungagung|05-05-2000|S1 Matematika
+19004|521|Ivan Bintang Sabrani, S.Mat.|Malang|01-01-2002|S1 Matematika
+19005|522|Meiditama Firmandio Sanuribas, S.Mat.|Malang|15-05-1998|S1 Matematika
+19006|523|Rafi Ainur Isa, S.Mat.|Sumenep|16-07-2000|S1 Matematika
+19007|524|Ahmad Naufal Hanif, S.Mat.|Nganjuk|04-01-2001|S1 Matematika
+19008|525|Muchammad Rifqi Fitriyanto, S.Pd.|Lumajang|12-01-2000|S1 Matematika
+19383|900|Ressa Deddy Setiawan, S.Pt.|Tulungagung|22-02-1993|S1 Teknologi Produksi Ternak
+19384|901|Ahmad Faris Priambodo, S.Pi.|Madiun|24-05-1998|S1 Teknologi Hasil Perikanan
+19385|902|Danang Saputra, S.Kom.|Blitar|20-09-1997|S1 Tenik Informatika
+19386|903|Bayu Ramanda Putra, S.Tra.|Banyuwangi|15-09-1998|S1 Transportasi
+19387|904|Moh Soleh, S.Psi., M.Pd.|Kediri|16-03-1995|S1 Ushuluddin dan Ilmu Sosial
+19388|905|Yosua Oparis Simanjuntak, S.Tr.M.|Malang|05-09-1996|D4 Administrasi Niaga
+19389|906|Sigit Try Yustiawan, S.Tr.M|Trenggalek|30-08-2000|D4 Administrasi Niaga
+19390|907|Irfan Aryo Prastowo, S.Tr.P.|Banyuwangi|05-02-2001|D4 Agribisnis
+19391|908|Muh Aldan Abrari, S.Tr.Ak.|Tuban|22-10-2000|D4 Akuntansi
+19392|909|Fajar Arif Wijaya, S.Tr.E.|Blitar|08-06-1998|D4 Akuntansi
+19393|910|Galuh Putra Wicaksono, S.Tr.Ak.|Tangerang|05-06-2002|D4 Akuntansi
+19394|911|Anton Prawira Manullang, S.Tr.Ak.|Palu|28-10-1998|D4 Akuntansi Manajemen
+19395|912|Kuncoro Eko Saputro, S.Tr.Ak.|Makassar|29-11-2001|D4 Akuntansi Manajemen
+19396|913|Dhito Nur Aulia, S.Tr.Ak.|Probolinggo|24-06-1996|D4 Akuntansi Manajemen
+19397|914|Fajar Annas Abdillah, S.Tr.Akup.|Ngawi|06-06-2001|D4 Akupunktur dan Pengobatan Herbal
+19398|915|Jhony Hersiantama Mendrofa, S.Tr.Kes.|Palembang|11-02-2000|D4 Analis Laboratorium Medis
+19399|916|Yunan Dwi Prasetyo, S.Tr.E.|Sumenep|03-06-2001|D4 Analisis Keuangan
+19400|917|Moch. Afif Nurfaizi Nashrulloh, S.Tr.Ak.|Situbondo|29-11-2000|D4 Bisnis
+19401|918|Agil Waskita Adi P. Pamungkas, S.Tr.P.|Madiun|27-10-2000|D4 Budidaya Tanaman Perkebunan
+19402|919|Danar Anantha Amrullah, S.Tr.P.|Situbondo|29-08-1998|D4 Budidaya Tanaman Perkebunan
+19403|920|Rizky Bagus Setiawan, S.Tr.P.|Kediri|28-09-2000|D4 Budidaya Tanaman Perkebunan
+19404|921|Windu Gian Saputra, S.Tr.Ds.|Tuban|10-12-2000|D4 Desain Grafis
+19405|922|Rizal Zulfikar Fikri, S.Tr.Gz.|Ponorogo|13-08-2001|D4 Gizi Klinik
+19406|923|Ach M Ghulam Alfaruq, S.Tr.Gz.|Jember|28-11-1997|D4 Gizi Klinik
+19407|924|Fahmi Adriyan, S.Tr.Kep.|Nganjuk|25-06-2002|D4 Keperawatan
+19408|925|Ega Caesar Yasin, S.Tr.Gz.|Banyuwangi|28-11-1997|D4 Kesehatan
+19409|926|Widanta Akbar Aldhiansyah, S.Tr.Gz|Jember|07-10-1996|D4 Kesehatan / Gizi Klinik
+19410|927|Nafi'Ul Umam, S.Tr.Kes.|Bondowoso|08-09-1998|D4 Kesehatan Terapan
+19411|928|Ahmad Denis Safriya, S.Tr.Pel.|Jakarta|22-04-2002|D4 Ketatalaksanaan Angkutan Laut
+19412|929|Alfajrulhaliem, S.Tr.E.|Malang|20-04-1999|D4 Keuangan
+19413|930|Toriq Khusufan Arif, S.Tr.Log.|Jakarta|03-05-2000|D4 Logistik Bisnis
+19414|931|Mochammad Hikam Arasy, S.Tr.P.|Pasuruan|01-06-2000|D4 Manajemen Agribisnis
+19415|932|Moh Gentaralam Tauhidputra, S.Tr.Kom|Palembang|18-12-2002|D4 Manajemen Informatika
+19416|933|Ainur Rofiqi, S.Tr.M.|Pamekasan|24-03-1997|D4 Manajemen Pemasaran
+19417|934|Lakshamana Mahendra Zein, S.Tr.M.|Medan|03-03-1998|D4 Manajemen Pemasaran
+19418|935|Ainul Fajri Amin, S.Tr.Par.|Pamekasan|28-06-2000|D4 Manajemen Perhotelan
+19419|936|Vicko Krisdyan Pratama, S.Tr.Tra.|Ngawi|22-12-1995|D4 Manajemen Transportasi Udara
+19420|937|Mohammad Zuhri Zaini, S.Tr.Tra.|Bondowoso|21-06-1999|D4 Manajemen Transportasi Udara
+19421|938|Abdul Fakka Rulfakih, S.Tr.T.|Bondowoso|02-02-1999|D4 Mesin Otomotif
+19422|939|M. Affan I'timaduddin, S.Tr.Sos.|Bojonegoro|05-03-1999|D4 Pekerjaan Sosial
+19423|940|Alfian Agung Prawiro, S.Tr.Pel.|Cianjur|27-05-1996|D4 Pelayaran
+19424|941|Bhari Rusmanhadi Budiarto, S.Tr.Pt.|Ambon|01-07-1998|D4 Penyuluh Peternakan dan Kesejahteraan Hewan
+19425|942|Setya Yoga Pratama, S.Tr.P.|Trenggalek|28-12-1997|D4 Penyuluhan Pertanian Berkelanjutan
+19426|943|Fabri Dita Subagyo, S.Tr.P|Pacitan|26-02-1998|D4 Penyuluhan Pertanian Berkelanjutan
+19427|944|Rio Nugroho, S.Tr.Pt.|Kediri|16-07-2000|D4 Penyuluhan Peternakan dan Kesejahteraan Hewan
+19428|945|Andik Finaryo, S.Tr.Pt.|Malang|06-02-1997|D4 Penyuluhan Peternakan dan Kesejahteraan Hewan
+19429|946|Hasan Basri, S.Tr.Pt.|Bondowoso|31-12-1997|D4 Penyuluhan Peternakan dan Kesejahteraan Hewan
+19430|947|Mochammad Robitul Haq, S.Tr.Pt.|Malang|01-03-1998|D4 Penyuluhan Peternakan dan Kesejahteraan Hewan
+19431|948|La Ode Muh Taufik Temu, S.Tr.Sos|Baubau|28-01-2000|D4 Perlindungan dan Pemberdayaan Sosial
+19432|949|Fahmy Dafa'ur R. Wijaya, S.Tr.P.|Jember|13-12-2000|D4 Pertanian
+19433|950|Umar Abdul Rosyid, S.Tr.P.|Banyuwangi|18-08-2000|D4 Pertanian
+19434|951|Muhammad Yazid, S.Tr.P.|Banyuwangi|22-12-1996|D4 Pertanian
+19435|952|Anggraita Wahyu Pamungkas, S.Tr.P.|Pasuruan|20-08-1999|D4 Pertanian
+19436|953|Ahmad Razif Royhan, S.Tr.P.|Banyuwangi|10-10-2001|D4 Pertanian
+19437|954|Hilmi Hidayatullah, S.Tr.P.|Jember|15-09-1997|D4 Pertanian
+19438|955|Helmy Dafi'ur R. Wijaya, S.Tr.Pt.|Jember|13-12-2000|D4 Peternakan
+19439|956|Ahmad Ghufron, S.Tr.Pt.|Lumajang|30-08-2001|D4 Peternakan
+19440|957|Is Ramadhani S. Syahputra, Sti.Kes.|Banda Aceh|25-09-2001|D4 Promosi Kesehatan
+19441|958|Wastu Adi Primananda, S.Tr.Sos.|Nganjuk|25-03-2000|D4 Rehabilitasi Sosial
+19442|959|Bayu Puspita, S.Tr.Gz.|Malang|20-10-2000|D4 Sarjana Terapan Gizi dan Dietetika
+19443|960|Francissco A. Delpiero, S.Tr.Kes.|Malang|22-03-2001|D4 Sarjana Terapan Promosi Kesehatan
+19444|961|Ghozy Nouval Satya Prasaja, S.Tr.S.I.B.|Malang|13-04-2002|D4 Sistem Informasi Bisnis
+19445|962|Muhammad Maulana Habibi, S.S.T.|Nganjuk|10-08-1995|D4 Sistem Kelistrikan
+19446|963|Fathan Zahedi Fahrezi, S.Tr.T.|Sampang|21-09-2002|D4 Sistem Kelistrikan
+19447|964|Alfian Fahmi Mubarok, S.Tr.T.|Surabaya|12-10-1999|D4 Sistem Pembangkit Energi
+19448|965|Riky Nurta Mahendra, S.Tr.T.|Probolinggo|23-11-2000|D4 Teknik Elektro
+19449|966|Eries Arief Mulya, S.Tr.T.|Malang|30-09-1999|D4 Teknik Elektro
+19450|967|Denny Dwi Purwoko, S.Tr.T.|Malang|12-09-1997|D4 Teknik Elektro
+19451|968|Abdur Rozak Ghozali, S.S.T.|Malang|21-04-1996|D4 Teknik Elektro
+19452|969|Galuh Apriliano, S.Tr.Kom.|Semarang|30-04-2002|D4 Teknik Informatika
+19453|970|Miftahul Rizky Zamzami, S.Tr.Kom.|Pasuruan|17-05-2000|D4 Teknik Informatika
+19454|971|Rexy Solehudin Abdi Holili, S.Tr.Kom.|Bondowoso|01-11-2000|D4 Teknik Informatika
+19455|972|Aditya Putra Pratama, S.Tr.Kom.|Malang|14-12-1998|D4 Teknik Informatika
+19456|973|Muhammad Amirul Adli, S.Tr.T.|Pakan Sabtu|03-05-2002|D4 Teknik Mesin
+19457|974|Ekky Yovianto Dharsono, S.Tr.T.|Lumajang|20-11-2001|D4 Teknik Mesin
+19458|975|Mohammad Dendy Hariyanto S.Tr.T.|Jombang|16-04-2001|D4 Teknik Mesin Otomotif
+19459|976|Akmal Kadhafi, S.Tr.T.|Probolinggo|15-11-2001|D4 Teknik Pengembangan Ilmu Agroindustri
+19460|977|Rahadyan Kamajaya, S.Tr.T.|Banyuwangi|27-07-1998|D4 Teknik Perpipaan
+19461|978|Hisyam Alaby, S.Tr.P.|Bondowoso|25-01-1998|D4 Teknik Produksi Benih
+19462|979|Dafi Azka Banurella Zhuhri, S.Tr.SIB.|Banyuwangi|11-07-2001|D4 Teknologi Informasi
+19463|980|Dzikrillah S. Pamungkas, S.Tr.Kom.|Situbondo|05-12-2000|D4 Teknologi Informasi
+19464|981|Thomi Nugraha Pratama, S.Tr.T.|Pamekasan|13-08-1998|D4 Teknologi Kimia Industri
+19465|982|Samuel Abdiel Nugroho, S.Tr.T.P.|Kediri|31-01-2000|D4 Teknologi Pertanian
+19466|983|Tegar Trikora Adi, S.Tr.T.|Maros|29-09-2000|D4 Teknologi Rekayasa Bioproses Energi Terbarukan
+19467|984|Muhamad Rijal Badru Tamam, S. Tr.T.|Tulungagung|24-07-2001|D4 Teknologi Rekayasa dan Pemeliharaan Bangunan Sipil
+19468|985|Rahmat Khalid, S.Tr.T|Jombang|15-11-2001|D4 Teknologi Rekayasa Konstruksi Bangunan Gedung
+19469|986|Dinar Risqi Agung Wismada, S.Tr.T.|Tulungagung|16-04-2002|D4 Teknologi Rekayasa Manufaktur
+19470|987|Awidyo Rofito, S.Tr.Kom.|Madiun|25-05-2002|D4 Teknologi Rekayasa Perangkat Lunak
+19471|988|Ravi Febrian Trinugroho, S.Tr.Tra.|Tulungagung|17-02-2002|D4 Transportasi Laut`;
+
+// Parse data
+const ALL_DATA = RAW.trim().split('\n').map(line => {
+  const p = line.split('|');
+  return {
+    id: p[0], no: p[1], name: p[2], city: p[3],
+    dob: p[4], edu: p[5]
+  };
+});
+
+// Compute NRP from id (simplified)
+function getNRP(id, dob, no) {
+  const parts = dob.split('-');
+  const m = parts[1], y = parts[2];
+  return `1100${(parseInt(no)<10?'0':'')}${no.padStart(4,'0')}${m}${y}12`;
+}
+
+let filteredData = [...ALL_DATA];
+let currentPage = 1;
+let pageSize = 50;
+let sortCol = -1, sortDir = 1;
+let activeEdu = 'all';
+let searchTerm = '';
+
+// ============ BOOT SEQUENCE ============
+const bootLines = [
+  {text: 'BIOS v4.2.1 :: TNI-AD KOMCAD SECURE TERMINAL', cls: 'cyan'},
+  {text: 'Initializing hardware components...', cls: ''},
+  {text: 'CPU: Quantum Core 8x @ 4.2GHz  ✓', cls: ''},
+  {text: 'RAM: 32768MB DDR5  ✓', cls: ''},
+  {text: 'CRYPTO ENGINE: AES-256-GCM ACTIVE  ✓', cls: ''},
+  {text: '', cls: ''},
+  {text: 'Loading SATDIK-OS kernel 5.15.0-secure...', cls: ''},
+  {text: '[    0.000000] KOMCAD DATABASE MODULE LOADED', cls: ''},
+  {text: '[    0.014210] ENCRYPTION HANDSHAKE COMPLETE', cls: ''},
+  {text: '[    0.028440] BIOMETRIC AUTH: BYPASSED (TERMINAL MODE)', cls: 'amber'},
+  {text: '[    0.045820] DATABASE CONNECTION ESTABLISHED', cls: ''},
+  {text: '[    0.061230] LOADING BATCH XXXVIII RECORDS...', cls: ''},
+  {text: '', cls: ''},
+  {text: '  ██████╗ ██████╗ ███╗   ███╗ ██████╗ █████╗ ██████╗', cls: 'cyan'},
+  {text: ' ██╔════╝██╔═══██╗████╗ ████║██╔════╝██╔══██╗██╔══██╗', cls: 'cyan'},
+  {text: ' ██║     ██║   ██║██╔████╔██║██║     ███████║██║  ██║', cls: 'cyan'},
+  {text: ' ██║     ██║   ██║██║╚██╔╝██║██║     ██╔══██║██║  ██║', cls: 'cyan'},
+  {text: ' ╚██████╗╚██████╔╝██║ ╚═╝ ██║╚██████╗██║  ██║██████╔╝', cls: 'cyan'},
+  {text: '  ╚═════╝ ╚═════╝ ╚═╝     ╚═╝ ╚═════╝╚═╝  ╚═╝╚═════╝', cls: 'cyan'},
+  {text: '', cls: ''},
+  {text: `Loaded ${ALL_DATA.length} records successfully.`, cls: 'amber'},
+  {text: 'ACCESS GRANTED. Welcome, operator.', cls: ''},
+  {text: '', cls: ''},
+];
+
+let bootIdx = 0;
+function showBootLine() {
+  if (bootIdx >= bootLines.length) {
+    setTimeout(() => {
+      document.getElementById('boot-screen').style.opacity = '0';
+      document.getElementById('boot-screen').style.transition = 'opacity 0.5s';
+      setTimeout(() => {
+        document.getElementById('boot-screen').style.display = 'none';
+        document.getElementById('main-content').style.display = 'block';
+        initStats();
+        renderTable();
+        startClock();
+      }, 500);
+    }, 400);
+    return;
+  }
+  const bl = bootLines[bootIdx++];
+  const div = document.createElement('div');
+  div.className = 'boot-line ' + bl.cls;
+  div.textContent = bl.text;
+  document.getElementById('boot-lines').appendChild(div);
+  div.style.opacity = '1';
+  const delay = bl.text.length > 50 ? 40 : bl.text === '' ? 80 : 60;
+  setTimeout(showBootLine, delay);
+}
+showBootLine();
+
+// ============ CLOCK ============
+function startClock() {
+  function tick() {
+    const n = new Date();
+    document.getElementById('live-time').textContent =
+      n.toISOString().replace('T',' ').substring(0,19) + ' UTC';
+  }
+  tick(); setInterval(tick, 1000);
+}
+
+// ============ STATS ============
+function initStats() {
+  const s3 = ALL_DATA.filter(d=>d.edu.startsWith('S3')).length;
+  const s2 = ALL_DATA.filter(d=>d.edu.startsWith('S2')).length;
+  const s1 = ALL_DATA.filter(d=>d.edu.startsWith('S1')).length;
+  const d4 = ALL_DATA.filter(d=>d.edu.startsWith('D4')).length;
+  const total = ALL_DATA.length;
+  const stats = [
+    {label:'TOTAL PERSONEL',value:total,sub:'BATCH XXXVIII',pct:100},
+    {label:'STRATA 3 (S3)',value:s3,sub:'DOKTOR',pct:Math.round(s3/total*100)},
+    {label:'STRATA 2 (S2)',value:s2,sub:'MAGISTER',pct:Math.round(s2/total*100)},
+    {label:'STRATA 1 (S1)',value:s1,sub:'SARJANA',pct:Math.round(s1/total*100)},
+    {label:'DIPLOMA 4 (D4)',value:d4,sub:'SARJANA TERAPAN',pct:Math.round(d4/total*100)},
+  ];
+  const row = document.getElementById('stats-row');
+  stats.forEach(s => {
+    const b = document.createElement('div');
+    b.className = 'stat-box';
+    b.style.setProperty('--pct','0%');
+    b.innerHTML = `<div class="stat-label">${s.label}</div><div class="stat-value">${s.value}</div><div class="stat-sub">${s.sub} (${s.pct}%)</div>`;
+    row.appendChild(b);
+    setTimeout(() => b.style.setProperty('--pct', s.pct+'%'), 200);
+  });
+}
+
+// ============ TABLE ============
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function highlight(text, term) {
+  if (!term) return esc(text);
+  const re = new RegExp('('+term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')', 'gi');
+  return esc(text).replace(re, '<mark>$1</mark>');
+}
+
+function applyFilters() {
+  const q = searchTerm.toLowerCase();
+  filteredData = ALL_DATA.filter(d => {
+    const eduOk = activeEdu === 'all' || d.edu.startsWith(activeEdu);
+    if (!eduOk) return false;
+    if (!q) return true;
+    return d.name.toLowerCase().includes(q) ||
+           d.edu.toLowerCase().includes(q) ||
+           d.city.toLowerCase().includes(q) ||
+           d.no.includes(q) ||
+           d.id.includes(q);
+  });
+  if (sortCol >= 0) doSort();
+  currentPage = 1;
+}
+
+function doSort() {
+  filteredData.sort((a,b) => {
+    let va, vb;
+    if (sortCol===0) { va=parseInt(a.id); vb=parseInt(b.id); }
+    else if (sortCol===1) { va=a.name.toLowerCase(); vb=b.name.toLowerCase(); }
+    else if (sortCol===2) { va=a.dob.split('-').reverse().join(''); vb=b.dob.split('-').reverse().join(''); }
+    else if (sortCol===4) { va=a.id; vb=b.id; }
+    else if (sortCol===5) { va=a.edu.toLowerCase(); vb=b.edu.toLowerCase(); }
+    if (va<vb) return -1*sortDir;
+    if (va>vb) return 1*sortDir;
+    return 0;
+  });
+}
+
+function renderTable() {
+  const start = (currentPage-1)*pageSize;
+  const end = pageSize===9999 ? filteredData.length : Math.min(start+pageSize, filteredData.length);
+  const slice = filteredData.slice(start, end);
+  const tbody = document.getElementById('table-body');
+  const q = searchTerm;
+
+  let html = '';
+  slice.forEach((d,i) => {
+    const rank = 'Letdan Dua Perwira Komcad Kodam III/Siliwangi';
+    const nrp = d.id;
+    html += `<tr>
+      <td class="no-col">${highlight(d.id, q)}</td>
+      <td class="name-col">${highlight(d.name, q)}<span class="degree">${highlight(d.city, q)}</span></td>
+      <td class="dob-col">${highlight(d.dob, q)}</td>
+      <td class="rank-col col-rank">Letda Perwira Komcad<br>Kodam III/Siliwangi</td>
+      <td class="nrp-col col-nrp">${nrp}</td>
+      <td class="edu-col">${highlight(d.edu, q)}</td>
+      <td class="date-col">11-07-2025</td>
+    </tr>`;
+  });
+  tbody.innerHTML = html;
+
+  const total = filteredData.length;
+  const totalPages = Math.ceil(total / (pageSize===9999?1:pageSize));
+  document.getElementById('row-count').textContent = `RECORDS: ${start+1}-${end} OF ${total} FILTERED / ${ALL_DATA.length} TOTAL`;
+  document.getElementById('page-info').textContent = `PAGE ${currentPage} / ${totalPages}`;
+  document.getElementById('footer-count').textContent = `SHOWING ${slice.length} RECORDS`;
+}
+
+function sortTable(col) {
+  if (sortCol === col) sortDir *= -1;
+  else { sortCol = col; sortDir = 1; }
+  doSort();
+  currentPage = 1;
+  renderTable();
+}
+
+function filterEdu(type) {
+  activeEdu = type;
+  ['all','s3','s2','s1','d4'].forEach(t => {
+    document.getElementById('btn-'+t).classList.remove('active');
+  });
+  document.getElementById('btn-'+type).classList.add('active');
+  applyFilters();
+  renderTable();
+}
+
+function prevPage() {
+  if (currentPage > 1) { currentPage--; renderTable(); }
+}
+function nextPage() {
+  const total = filteredData.length;
+  const totalPages = Math.ceil(total / (pageSize===9999?1:pageSize));
+  if (currentPage < totalPages) { currentPage++; renderTable(); }
+}
+function changePageSize() {
+  pageSize = parseInt(document.getElementById('page-size').value);
+  currentPage = 1;
+  renderTable();
+}
+
+document.getElementById('search-input').addEventListener('input', function() {
+  searchTerm = this.value.trim();
+  applyFilters();
+  renderTable();
+});
+</script>
+</body>
+</html>
